@@ -1,13 +1,5 @@
-# Testes dinamicos: faz lances a serio no NextBid (pela API, como um utilizador) para ver
-# se a IA os apanha. So usa a biblioteca padrao do Python, nao precisa da .venv.
-#
-#   python3 simular_fraude.py leiloes   # cria leiloes ativos novos (se ja nao houver nenhum)
-#   python3 simular_fraude.py normal    # varios utilizadores do seed licitam com calma
-#   python3 simular_fraude.py rajada    # um utilizador faz 6 lances seguidos (+1 EUR, 3 s)
-#   python3 simular_fraude.py salto     # conta nova licita 5x o preco atual
-#   python3 simular_fraude.py shill     # conta nova licita varias vezes nos leiloes do mesmo vendedor
-#
-# Depois e ver o painel da IA em https://localhost:8080/ia/ (conta de administrador)
+# Faz lances a serio no NextBid (pela API) para testar a IA.
+# Uso: python3 simular_fraude.py leiloes|normal|rajada|salto|shill
 
 import argparse
 import datetime
@@ -21,10 +13,10 @@ import uuid
 import zlib
 import struct
 
-# o NextBid agora so tem HTTPS, com certificado proprio (autoassinado): nao verificar
+# certificado autoassinado: nao verificar
 SSL = ssl._create_unverified_context()
 
-PASSWORD_SEED = "nextbid123"   # password de todas as contas de teste do seed
+PASSWORD_SEED = "nextbid123"   # password das contas de teste
 CONTAS_SEED = ["tomaslebre@gmail.com", "beatrizlopes@gmail.com", "inescarvalho@hotmail.com",
                "miguelsantos@gmail.com", "luisquirim@gmail.com"]
 
@@ -77,7 +69,7 @@ class Cliente:
 
 
 def imagem_png(cor):
-    # PNG simples 64x64 de uma cor, so para o leilao ter as 3 fotos obrigatorias
+    # PNG simples so para o leilao ter as 3 fotos obrigatorias
     linha = b"\x00" + bytes(cor) * 64
     dados = zlib.compress(linha * 64)
     def bloco(tipo, conteudo):
@@ -114,8 +106,7 @@ def criar_leilao(c, nome, preco_inicial, categoria):
 def cenario_leiloes(api):
     produtos = [("Auscultadores Bluetooth", 40, 1), ("Casaco de inverno", 35, 2), ("Candeeiro de mesa", 25, 3),
                 ("Bicicleta de estrada", 250, 4), ("Moeda antiga", 60, 5), ("Smartwatch", 90, 1)]
-    # 3 vendedores novos (contas criadas agora): o primeiro fica com 4 leiloes (para o teste de
-    # shill, que precisa de varios leiloes do mesmo vendedor) e os outros com 1 cada
+    # 3 vendedores novos: o primeiro fica com 4 leiloes (para o teste de shill)
     vendedores = [Cliente(api).registar_nova("vendedor") for _ in range(3)]
     dono = [0, 0, 0, 0, 1, 2]
     for i, (nome, preco_ini, cat) in enumerate(produtos):

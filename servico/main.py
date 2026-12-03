@@ -1,4 +1,4 @@
-# Arranque do servico ia-fraude: consumidor do RabbitMQ numa thread e painel web na principal.
+# Arranque: consumidor numa thread e painel web na principal
 import logging
 import threading
 

@@ -1,5 +1,4 @@
-# Carrega o modelo treinado e classifica lances (mesma logica do avaliar_lance() do M2).
-# Acrescenta um "motivo" em texto para o administrador perceber porque o lance foi marcado.
+# Carrega o modelo e classifica um lance. Tambem gera o motivo em texto.
 
 import joblib
 import pandas as pd

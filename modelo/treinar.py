@@ -1,6 +1,4 @@
-# Treino e avaliacao do Isolation Forest.
-# Divisao temporal: 70% dos lances mais antigos para treino, 30% para teste.
-# O modelo nao usa a coluna "fraude"; ela so serve para medir os resultados.
+# Treino e avaliacao do Isolation Forest (70% para treino, 30% para teste, por data).
 
 import os
 
@@ -25,14 +23,14 @@ corte = int(len(df) * 0.7)
 treino = df.iloc[:corte]
 teste = df.iloc[corte:].copy()
 
-# M3: o tempo entre lances passa por log antes do modelo (ver escala_log em features.py)
+# escala log no tempo entre lances + Isolation Forest
 modelo = make_pipeline(
     FunctionTransformer(escala_log),
     IsolationForest(n_estimators=200, contamination=TAXA_ALERTAS, random_state=42),
 )
 modelo.fit(treino[FEATURES])
 
-# score_samples devolve valores mais baixos para anomalias, por isso troca-se o sinal
+# troca o sinal: maior = mais anomalo
 teste["pontuacao"] = -modelo.score_samples(teste[FEATURES])
 teste["suspeito"] = (modelo.predict(teste[FEATURES]) == -1).astype(int)
 

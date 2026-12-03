@@ -1,11 +1,5 @@
-# Resultados da IA, guardados no PostgreSQL do NextBid, no esquema proprio "ia".
-#   ia.lances_analisados - todos os lances que a IA analisou (pontuacao, tempos, instancia)
-#   ia.alertas           - lances marcados como suspeitos, com o estado da revisao do administrador
-#
-# Antes ficavam numa base de dados SQLite dentro do contentor (um so no, sem replicacao). Agora:
-#   - ficam replicados nos 3 nos do PostgreSQL e sobrevivem a um failover;
-#   - as 2 instancias do servico partilham os mesmos resultados (qualquer uma serve o painel);
-#   - o utilizador da IA so escreve aqui: as tabelas do NextBid continuam so de leitura.
+# Resultados da IA no PostgreSQL, no esquema "ia":
+# lances_analisados (todos) e alertas (os suspeitos, com a revisao do admin).
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -48,7 +42,7 @@ create index if not exists idx_alertas_estado on ia.alertas (estado, id desc);
 
 
 def criar_esquema():
-    # As 2 instancias arrancam ao mesmo tempo: o lock evita que criem as tabelas em simultaneo
+    # lock para as 2 instancias nao criarem as tabelas ao mesmo tempo
     with pool.connection() as con, con.transaction():
         con.execute("select pg_advisory_xact_lock(hashtext('ia-fraude.esquema'))")
         con.execute(ESQUEMA)
@@ -59,7 +53,7 @@ def ja_analisado(con, bid_id):
 
 
 def guardar_analise(con, bid_id, evento_id, pontuacao, suspeito, atraso_ms, analise_ms):
-    # on conflict: o RabbitMQ entrega "pelo menos uma vez"; um lance repetido nao duplica nada
+    # on conflict: um lance repetido nao duplica nada
     con.execute(
         """insert into ia.lances_analisados
                (bid_id, evento_id, pontuacao, suspeito, atraso_ms, analise_ms, instancia)

@@ -1,6 +1,4 @@
-# Calculo das features de cada lance.
-# So usa informacao disponivel no momento do lance (lances anteriores),
-# para poder ser reutilizado mais tarde no NextBid.
+# Features de cada lance (so com os lances anteriores).
 
 import pandas as pd
 
@@ -17,8 +15,7 @@ def calcular_features(df):
     df = df.sort_values("momento").reset_index(drop=True)
     desde_abertura = (df["momento"] - df["abertura"]).dt.total_seconds()
 
-    # tempo desde o ultimo lance do mesmo utilizador no mesmo leilao
-    # (se for o primeiro, conta desde a abertura)
+    # tempo desde o meu ultimo lance neste leilao (no primeiro, desde a abertura)
     df["seg_desde_meu_lance_anterior"] = (
         df.groupby(["id_leilao", "licitador"])["momento"].diff()
         .dt.total_seconds().fillna(desde_abertura)

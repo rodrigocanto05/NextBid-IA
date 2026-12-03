@@ -1,9 +1,4 @@
-# Gera lances sinteticos para treinar e testar o modelo.
-# A maioria dos lances e normal; sao injetados 3 tipos de fraude:
-#   shill  - conta associada ao vendedor que licita para subir o preco
-#   rajada - bot que faz varios lances seguidos em poucos segundos
-#   salto  - lance muito acima do preco atual, feito por conta nova
-# A coluna "fraude" so e usada na avaliacao, nunca no treino.
+# Gera lances sinteticos (normais + shill, rajada e salto).
 
 import numpy as np
 import pandas as pd

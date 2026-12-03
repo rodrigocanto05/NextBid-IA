@@ -1,6 +1,4 @@
-# Usa o modelo treinado para classificar lances novos.
-# A funcao avaliar_lance() e a que sera chamada pelo NextBid
-# quando a IA for integrada (ex: consumidor da fila de lances no RabbitMQ).
+# Classifica lances novos com o modelo treinado.
 
 import joblib
 import pandas as pd

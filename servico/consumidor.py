@@ -1,16 +1,5 @@
-# Consumidor do RabbitMQ: recebe os eventos bid.placed que a API do NextBid ja publica
-# na exchange nextbid.events e classifica cada lance.
-#
-# A IA tem a sua propria fila (ia-fraude) ligada a exchange. O RabbitMQ entrega uma copia de
-# cada evento a cada fila ligada, por isso a fila dos workers do NextBid nao e afetada.
-#
-# Garantias:
-#   - ack manual so depois de guardar o resultado: se o servico morrer a meio, o lance
-#     volta a ser entregue
-#   - fila duravel: com a IA desligada os eventos ficam a espera e sao analisados quando voltar
-#   - idempotencia: um lance ja analisado e ignorado (o RabbitMQ entrega "pelo menos uma vez")
-#   - 2 instancias do servico consomem a mesma fila (o RabbitMQ reparte os lances entre elas):
-#     se uma falhar, a outra continua e recebe os lances que a primeira nao confirmou
+# Le os eventos bid.placed da fila ia-fraude e classifica cada lance.
+# O ack so e enviado depois de guardar o resultado. Um lance repetido e ignorado.
 
 import json
 import logging
@@ -33,8 +22,7 @@ def analisar(evento):
     dados = evento["data"]
     bid_id = int(dados["bid_id"])
 
-    # Uma transacao por lance: os alertas e o registo da analise ficam gravados juntos, ou nada
-    # fica (e a mensagem volta a fila).
+    # uma transacao por lance
     with bd.pool.connection() as con, con.transaction():
         estado["bd"] = "ligado"
         if alertas.ja_analisado(con, bid_id):
@@ -49,7 +37,7 @@ def analisar(evento):
         pontuacao, suspeito = detetor.avaliar_lance(features)
         analise_ms = (time.perf_counter() - t0) * 1000
 
-        # atraso total: desde o lance ser gravado no NextBid ate estar classificado
+        # atraso desde o lance ser gravado
         momento = datetime.fromisoformat(info["momento"])
         atraso_ms = (datetime.now(timezone.utc) - momento).total_seconds() * 1000
 
@@ -57,10 +45,7 @@ def analisar(evento):
             alertas.criar_alerta(con, info, pontuacao, detetor.motivo(features), features)
             log.info("ALERTA lance %s (%s, %.0f EUR) pontuacao %.3f", bid_id, info["licitador"], info["valor"], pontuacao)
 
-            # M3: o inicio de uma rajada parece um lance normal. Quando um lance e marcado por estar
-            # muito perto do anterior, os lances anteriores desse utilizador no mesmo leilao
-            # (ultimo minuto) tambem passam a alerta. Era 5 minutos, mas nos testes apanhou um lance
-            # normal feito 84 s antes da rajada.
+            # se for uma rajada, os lances anteriores desse utilizador no ultimo minuto tambem passam a alerta
             if features["seg_desde_meu_lance_anterior"] < 60 and features["meus_lances_neste_leilao"] > 1:
                 for ant_id, ant_valor, ant_momento in bd.lances_anteriores(
                     con, info["leilao_id"], info["licitador_id"], bid_id, momento
@@ -83,7 +68,7 @@ def ao_receber(ch, method, props, body):
         estado["erros"] += 1
         ch.basic_ack(method.delivery_tag)
     except Exception as e:
-        # BD em baixo, failover, etc.: devolve a mensagem a fila e tenta mais tarde
+        # BD em baixo ou failover: a mensagem volta para a fila
         log.error("erro a analisar (volta a fila): %s", e)
         estado["erros"] += 1
         estado["bd"] = "erro"
@@ -97,8 +82,7 @@ def correr():
         host=RABBITMQ_HOST, credentials=cred, heartbeat=30,
         client_properties={"connection_name": f"ia-fraude ({INSTANCIA})"},
     )
-    # BD no arranque: abre o pool e cria as tabelas do esquema "ia" (se ainda nao existirem).
-    # Se o PostgreSQL ainda nao estiver pronto, tenta de novo ate conseguir.
+    # abre a ligacao a BD e cria as tabelas (tenta ate conseguir)
     bd.abrir()
     while True:
         try:

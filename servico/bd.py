@@ -1,11 +1,4 @@
-# Acesso ao PostgreSQL do NextBid.
-#   - leitura das tabelas do NextBid (bid, product, users): so SELECT, e so as colunas que o
-#     utilizador da IA (nextbid_ia, migracao 003 do NextBid) tem autorizacao para ler
-#   - os resultados da IA ficam no esquema proprio "ia" (ver alertas.py), na mesma base de dados
-#     replicada: sobrevivem a falha de uma instancia da IA e a um failover do PostgreSQL
-#
-# Calcula as 5 features de um lance a partir das tabelas bid, product e users,
-# usando apenas os lances anteriores a esse lance (igual ao modelo/features.py).
+# Ligacao ao PostgreSQL e calculo das features de um lance.
 
 import psycopg
 from psycopg.conninfo import make_conninfo
@@ -14,9 +7,7 @@ from psycopg_pool import ConnectionPool
 from config import DB_HOSTS, DB_NAME, DB_USER, DB_PASSWORD
 from features import PRIMEIRO_LANCE_SEG
 
-# Varios hosts: o libpq tenta um a um e fica com o principal (read-write), por isso continua a
-# funcionar depois de um failover do PostgreSQL. O pool verifica cada ligacao antes de a usar
-# (check) e substitui as que morreram com o antigo principal.
+# os 3 nos com target_session_attrs=read-write: liga sempre ao principal, mesmo depois de um failover
 pool = ConnectionPool(
     make_conninfo(host=DB_HOSTS, dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD,
                   target_session_attrs="read-write", connect_timeout=3,
@@ -57,7 +48,7 @@ select b.bid_id, b.bid_prd_id, b.bid_usr_id, b.bid_amount, b.bid_created_at,
  where b.bid_id = %s
 """
 
-# lances anteriores do mesmo utilizador no mesmo leilao (para marcar o inicio de uma rajada)
+# lances anteriores do mesmo utilizador no ultimo minuto (inicio de uma rajada)
 SQL_ANTERIORES = """
 select bid_id, bid_amount, bid_created_at from bid
  where bid_prd_id = %s and bid_usr_id = %s and bid_id < %s
@@ -79,7 +70,7 @@ def features_do_lance(con, bid_id):
     valor = float(r["bid_amount"])
 
     features = {
-        # primeiro lance deste utilizador neste leilao: valor fixo (ver modelo/features.py)
+        # primeiro lance neste leilao: valor fixo
         "seg_desde_meu_lance_anterior": (
             max(0.0, (momento - anterior).total_seconds()) if anterior else PRIMEIRO_LANCE_SEG
         ),

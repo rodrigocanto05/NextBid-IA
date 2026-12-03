@@ -1,17 +1,5 @@
-# Painel web da IA: alertas de fraude e revisao pelo administrador.
-#
-# Abre-se pelo Nginx do NextBid, em HTTPS: https://localhost:8080/ia/ (ou 8081). O servico nao
-# publica nenhuma porta no computador; so os Nginx lhe chegam, pela rede interna do Docker.
-#
-# So administradores do NextBid: a pagina usa o token da sessao do site (mesma origem) e cada
-# pedido a /api/* e validado aqui como na API do NextBid (assinatura do JWT, versao do token,
-# logout e papel 'admin').
-#
-#   GET  /                     pagina com o resumo e a lista de alertas
-#   GET  /api/resumo           numeros gerais (lances analisados, alertas, tempos)       [admin]
-#   GET  /api/alertas          lista de alertas (?estado=pendente|fraude|falso_alarme)   [admin]
-#   POST /api/alertas/<id>     muda o estado de um alerta {"estado": "fraude"}           [admin]
-#   GET  /api/saude            estado das ligacoes (RabbitMQ, BD), sem dados             [publico]
+# Painel da IA (Flask). Abre pelo Nginx do NextBid em https://localhost:8080/ia/
+# As rotas /api/* so funcionam com o token de um administrador do NextBid.
 
 from functools import wraps
 
@@ -34,7 +22,7 @@ def _erro(codigo, mensagem):
 def so_admin(f):
     @wraps(f)
     def verificar(*args, **kwargs):
-        # sem segredo, qualquer pessoa podia assinar um token: nesse caso o painel fica fechado
+        # sem JWT_SECRET o painel fica fechado
         if len(JWT_SECRET) < 32:
             return _erro(503, "JWT_SECRET em falta no .env da IA (tem de ser o mesmo do NextBid).")
         cab = request.headers.get("Authorization", "")
@@ -97,9 +85,7 @@ def api_saude():
     return jsonify({"servico": "ia-fraude", "instancia": INSTANCIA, **estado}), (200 if ok else 503)
 
 
-# Os enderecos da pagina sao relativos (api/...), porque ela e servida em /ia/ pelo Nginx.
-# Todo o texto que vem da base de dados passa por esc() antes de entrar no HTML: nomes de leiloes
-# e de utilizadores sao escritos por qualquer pessoa e nao podem injetar codigo no painel.
+# pagina do painel. O texto que vem da BD passa por esc() (evita XSS)
 PAGINA = """<!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><title>NextBid - IA de deteção de fraude</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">

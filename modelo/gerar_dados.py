@@ -1,19 +1,7 @@
 # Gera lances sinteticos para treinar e testar o modelo.
-# A maioria dos lances e normal; sao injetados 3 tipos de fraude:
-#   shill  - conta associada ao vendedor que licita para subir o preco
-#   rajada - bot que faz varios lances seguidos em poucos segundos
-#   salto  - lance muito acima do preco atual, feito por conta nova
-# A coluna "fraude" so e usada na avaliacao, nunca no treino.
-#
-# Versao 2 (Milestone 3): ajustada a realidade do NextBid
-#   - contas normais mais recentes (plataforma nova): 85% entre 7 e 120 dias, 15% com menos de 7
-#   - lances em euros inteiros, como na API (o lance tem de subir pelo menos 1 euro)
-#   - comunidade mais pequena (80 licitadores, 30 vendedores), por isso e normal o mesmo
-#     licitador aparecer em varios leiloes do mesmo vendedor
-#   - "guerras de licitacao": metade dos lances normais vem de quem ja licitou no leilao
-#   v2.1 (depois dos testes no NextBid):
-#   - precos de 5 EUR a 15 000 EUR (antes so ate 500), porque ha leiloes caros (carros, casas)
-#   - 30% dos lances normais sobem o minimo (+1 EUR a +1%), como fazem muitos utilizadores reais
+# Tipos de fraude: shill, rajada e salto. A coluna "fraude" so serve para avaliar.
+# v2: ajustado ao NextBid (contas recentes, euros inteiros, menos utilizadores,
+# precos ate 15 000 EUR e muitos lances com o incremento minimo).
 
 import os
 

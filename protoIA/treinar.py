@@ -1,6 +1,4 @@
-# Treino e avaliacao do Isolation Forest.
-# Divisao temporal: 70% dos lances mais antigos para treino, 30% para teste.
-# O modelo nao usa a coluna "fraude"; ela so serve para medir os resultados.
+# Treino e avaliacao do Isolation Forest (70% treino, 30% teste).
 
 import os
 
@@ -26,7 +24,7 @@ teste = df.iloc[corte:].copy()
 modelo = IsolationForest(n_estimators=200, contamination=TAXA_ALERTAS, random_state=42)
 modelo.fit(treino[FEATURES])
 
-# score_samples devolve valores mais baixos para anomalias, por isso troca-se o sinal
+# troca o sinal: maior = mais anomalo
 teste["pontuacao"] = -modelo.score_samples(teste[FEATURES])
 teste["suspeito"] = (modelo.predict(teste[FEATURES]) == -1).astype(int)
 
