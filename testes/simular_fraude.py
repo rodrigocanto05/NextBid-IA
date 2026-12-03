@@ -7,7 +7,7 @@
 #   python3 simular_fraude.py salto     # conta nova licita 5x o preco atual
 #   python3 simular_fraude.py shill     # conta nova licita varias vezes nos leiloes do mesmo vendedor
 #
-# Depois e ver o painel da IA em http://localhost:8090
+# Depois e ver o painel da IA em https://localhost:8080/ia/ (conta de administrador)
 
 import argparse
 import datetime
@@ -217,4 +217,4 @@ if __name__ == "__main__":
         cenario_salto(args.api)
     else:
         cenario_shill(args.api, pausa=args.pausa)
-    print(f"terminado em {time.time() - inicio:.0f} s; ver http://localhost:8090")
+    print(f"terminado em {time.time() - inicio:.0f} s; ver https://localhost:8080/ia/")

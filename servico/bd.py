@@ -1,11 +1,36 @@
-# Leitura da base de dados do NextBid (so SELECT, nunca escreve nada).
+# Acesso ao PostgreSQL do NextBid.
+#   - leitura das tabelas do NextBid (bid, product, users): so SELECT, e so as colunas que o
+#     utilizador da IA (nextbid_ia, migracao 003 do NextBid) tem autorizacao para ler
+#   - os resultados da IA ficam no esquema proprio "ia" (ver alertas.py), na mesma base de dados
+#     replicada: sobrevivem a falha de uma instancia da IA e a um failover do PostgreSQL
+#
 # Calcula as 5 features de um lance a partir das tabelas bid, product e users,
 # usando apenas os lances anteriores a esse lance (igual ao modelo/features.py).
 
 import psycopg
+from psycopg.conninfo import make_conninfo
+from psycopg_pool import ConnectionPool
 
 from config import DB_HOSTS, DB_NAME, DB_USER, DB_PASSWORD
 from features import PRIMEIRO_LANCE_SEG
+
+# Varios hosts: o libpq tenta um a um e fica com o principal (read-write), por isso continua a
+# funcionar depois de um failover do PostgreSQL. O pool verifica cada ligacao antes de a usar
+# (check) e substitui as que morreram com o antigo principal.
+pool = ConnectionPool(
+    make_conninfo(host=DB_HOSTS, dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD,
+                  target_session_attrs="read-write", connect_timeout=3,
+                  application_name="ia-fraude"),
+    kwargs={"autocommit": True},
+    min_size=1, max_size=6, open=False,
+    check=ConnectionPool.check_connection,
+    reconnect_timeout=3600,
+)
+
+
+def abrir():
+    pool.open(wait=False)
+
 
 SQL_LANCE = """
 select b.bid_id, b.bid_prd_id, b.bid_usr_id, b.bid_amount, b.bid_created_at,
@@ -39,15 +64,6 @@ select bid_id, bid_amount, bid_created_at from bid
    and bid_created_at > %s - interval '1 minute'
  order by bid_id desc
 """
-
-
-def ligar():
-    # varios hosts: o libpq tenta um a um e fica com o principal (read-write),
-    # por isso continua a funcionar depois de um failover do PostgreSQL
-    return psycopg.connect(
-        host=DB_HOSTS, dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD,
-        target_session_attrs="read-write", connect_timeout=3, autocommit=True,
-    )
 
 
 def features_do_lance(con, bid_id):

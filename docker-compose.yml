@@ -1,8 +1,8 @@
 # Servico de IA do NextBid, separado do projeto principal.
-# Liga-se a rede "data" do NextBid (nextbid_data), por isso o NextBid tem de estar a correr:
+# Liga-se as redes do NextBid (nextbid_data e nextbid_edge), por isso o NextBid tem de estar a correr:
 #   1. na pasta do NextBid:     docker compose up -d
 #   2. nesta pasta:             docker compose up -d --build
-#   3. painel da IA:            http://localhost:8090
+#   3. painel da IA (so administradores): https://localhost:8080/ia/
 name: nextbid-ia
 
 services:
@@ -10,24 +10,26 @@ services:
     build: .
     image: nextbid-ia-fraude:latest
     restart: unless-stopped
+    # 2 instancias iguais a consumir a mesma fila: se uma falhar, a outra continua. Os resultados
+    # ficam no PostgreSQL (esquema "ia"), por isso qualquer uma serve o painel.
+    deploy:
+      replicas: 2
     environment:
       DB_HOSTS: pg-primary,pg-replica1,pg-replica2
       DB_NAME: nextbid
-      DB_USER: nextbid
-      DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD no .env}
+      # utilizador proprio da IA, so de leitura nas tabelas do NextBid (migracao 003 do NextBid)
+      DB_USER: nextbid_ia
+      DB_PASSWORD: ${IA_DB_PASSWORD:?define IA_DB_PASSWORD no .env}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: nextbid
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
-      ALERTAS_DB: /dados/alertas.db
-    volumes:
-      - ia-dados:/dados
-    ports:
-      - "8090:8090"
-    networks: [ nextbid_data ]
+      # o mesmo do NextBid: o painel aceita a sessao dos administradores do site
+      JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET no .env}
+    # Sem "ports": o painel so e acessivel pelos Nginx do NextBid, em HTTPS (/ia/).
+    networks: [ nextbid_data, nextbid_edge ]
 
 networks:
   nextbid_data:
     external: true
-
-volumes:
-  ia-dados:
+  nextbid_edge:
+    external: true
