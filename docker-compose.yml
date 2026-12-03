@@ -1,0 +1,33 @@
+# Servico de IA do NextBid, separado do projeto principal.
+# Liga-se a rede "data" do NextBid (nextbid_data), por isso o NextBid tem de estar a correr:
+#   1. na pasta do NextBid:     docker compose up -d
+#   2. nesta pasta:             docker compose up -d --build
+#   3. painel da IA:            http://localhost:8090
+name: nextbid-ia
+
+services:
+  ia-fraude:
+    build: .
+    image: nextbid-ia-fraude:latest
+    restart: unless-stopped
+    environment:
+      DB_HOSTS: pg-primary,pg-replica1,pg-replica2
+      DB_NAME: nextbid
+      DB_USER: nextbid
+      DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD no .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: nextbid
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
+      ALERTAS_DB: /dados/alertas.db
+    volumes:
+      - ia-dados:/dados
+    ports:
+      - "8090:8090"
+    networks: [ nextbid_data ]
+
+networks:
+  nextbid_data:
+    external: true
+
+volumes:
+  ia-dados:

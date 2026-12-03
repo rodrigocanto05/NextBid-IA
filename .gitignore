@@ -1,0 +1,13 @@
+# segredos e ambientes locais
+.env
+.venv/
+__pycache__/
+
+# ficheiros gerados ao correr os scripts (voltam a ser criados)
+dados/
+modelo/dados/
+modelo/modelo/
+graficos/
+modelo/graficos/
+*.db
+resultados_antes.db
