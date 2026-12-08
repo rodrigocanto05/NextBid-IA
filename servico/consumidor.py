@@ -3,6 +3,7 @@
 
 import json
 import logging
+import random
 import time
 from datetime import datetime, timezone
 
@@ -11,11 +12,13 @@ import pika
 import alertas
 import bd
 import detetor
-from config import EXCHANGE, FILA, INSTANCIA, RABBITMQ_HOST, RABBITMQ_PASSWORD, RABBITMQ_USER
+from config import EXCHANGE, FILA, INSTANCIA, RABBITMQ_HOSTS, RABBITMQ_PASSWORD, RABBITMQ_USER
 
 log = logging.getLogger("consumidor")
+# o pika escreve um traceback por cada no que falha; os nossos avisos chegam
+logging.getLogger("pika").setLevel(logging.CRITICAL)
 
-estado = {"rabbitmq": "desligado", "bd": "a ligar", "erros": 0}
+estado = {"rabbitmq": "desligado", "no_rabbitmq": None, "bd": "a ligar", "erros": 0}
 
 
 def analisar(evento):
@@ -76,12 +79,26 @@ def ao_receber(ch, method, props, body):
         ch.basic_nack(method.delivery_tag, requeue=True)
 
 
+def ligar_rabbitmq(cred):
+    # tenta os nos do cluster, a comecar num ao calhas (para as 2 instancias nao irem ao mesmo)
+    i = random.randrange(len(RABBITMQ_HOSTS))
+    ordem = RABBITMQ_HOSTS[i:] + RABBITMQ_HOSTS[:i]
+    erros = []
+    for host in ordem:
+        params = pika.ConnectionParameters(
+            host=host, credentials=cred, heartbeat=30, connection_attempts=1,
+            socket_timeout=3, blocked_connection_timeout=30,
+            client_properties={"connection_name": f"ia-fraude ({INSTANCIA})"},
+        )
+        try:
+            return pika.BlockingConnection(params), host
+        except Exception as e:
+            erros.append(f"{host}: {e.__class__.__name__}")
+    raise ConnectionError("; ".join(erros))
+
+
 def correr():
     cred = pika.PlainCredentials(RABBITMQ_USER, RABBITMQ_PASSWORD)
-    params = pika.ConnectionParameters(
-        host=RABBITMQ_HOST, credentials=cred, heartbeat=30,
-        client_properties={"connection_name": f"ia-fraude ({INSTANCIA})"},
-    )
     # abre a ligacao a BD e cria as tabelas (tenta ate conseguir)
     bd.abrir()
     while True:
@@ -96,7 +113,7 @@ def correr():
 
     while True:
         try:
-            con = pika.BlockingConnection(params)
+            con, host = ligar_rabbitmq(cred)
             ch = con.channel()
             # mesma declaracao que a API do NextBid faz (idempotente)
             ch.exchange_declare(EXCHANGE, "topic", durable=True)
@@ -105,9 +122,16 @@ def correr():
             ch.basic_qos(prefetch_count=10)
             ch.basic_consume(FILA, ao_receber)
             estado["rabbitmq"] = "ligado"
-            log.info("a consumir a fila %s (bid.placed)", FILA)
+            estado["no_rabbitmq"] = host
+            log.info("a consumir a fila %s (bid.placed) no no %s", FILA, host)
             ch.start_consuming()
         except Exception as e:
+            perdida = estado["rabbitmq"] == "ligado"
             estado["rabbitmq"] = "desligado"
-            log.warning("RabbitMQ indisponivel (%s); nova tentativa em 5 s", e)
-            time.sleep(5)
+            if perdida:
+                # perdeu a ligacao a um no: tenta logo os outros
+                log.warning("ligacao ao RabbitMQ (%s) perdida (%s); a tentar outro no", estado["no_rabbitmq"], e)
+                time.sleep(0.5)
+            else:
+                log.warning("RabbitMQ indisponivel (%s); nova tentativa em 5 s", e)
+                time.sleep(5)

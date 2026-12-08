@@ -13,7 +13,7 @@ pelo RabbitMQ, calcula as features com `SELECT` à base de dados do NextBid e gu
 no **esquema próprio `ia`** do mesmo PostgreSQL (replicado nos 3 nós).
 
 ```
-NextBid (API) ──bid.placed──► RabbitMQ: exchange nextbid.events
+NextBid (API) ──bid.placed──► RabbitMQ (cluster de 3 nós): exchange nextbid.events
                                   ├── fila notifications ──► worker1, worker2        (NextBid)
                                   └── fila ia-fraude     ──► ia-fraude ×2            (este serviço)
                                                                ├─ features: SELECT ao PostgreSQL
@@ -34,6 +34,9 @@ Browser (admin) ──HTTPS──► Nginx do NextBid: /ia/ ──► painel do 
   o painel escapa-os antes de os mostrar, para não ser possível injetar código (XSS).
 - **2 instâncias.** As duas consomem a mesma fila; o RabbitMQ reparte os lances entre elas. Se uma
   falhar, a outra continua e recebe os lances que a primeira não chegou a confirmar.
+- **Cluster RabbitMQ.** A IA conhece os 3 nós (`rabbitmq1`, `rabbitmq2`, `rabbitmq3`). Se o nó a que
+  está ligada cair, liga-se logo a outro. A fila `ia-fraude` é uma quorum queue com cópia nos 3 nós,
+  por isso os lances à espera não se perdem.
 - **Resultados replicados.** Os alertas ficam no PostgreSQL do NextBid (esquema `ia`), por isso
   sobrevivem à falha de uma instância da IA e a um failover da base de dados. Cada lance é
   analisado numa transação e um lance repetido não gera alertas duplicados.
@@ -69,8 +72,8 @@ Browser (admin) ──HTTPS──► Nginx do NextBid: /ia/ ──► painel do 
    ```
    docker compose up -d --build
    ```
-4. Iniciar sessão no NextBid com uma conta de administrador (ex.: `rodrigocanto@hotmail.com`,
-   password `nextbid123`) e abrir **https://localhost:8080/ia/**.
+4. Iniciar sessão no NextBid com uma conta de administrador (ex.: `rodrigocanto@hotmail.com`, com a
+   password `ADMIN_PASSWORD` do `.env` do NextBid) e abrir **https://localhost:8080/ia/**.
 
 Para ver os registos: `docker compose logs -f ia-fraude`.
 
@@ -89,6 +92,12 @@ python3 testes/simular_fraude.py shill
 1. `docker compose ps` e parar uma das duas: `docker stop nextbid-ia-ia-fraude-1`
 2. Fazer lances (no site ou com `simular_fraude.py`): a outra instância continua a analisá-los.
 3. `docker start nextbid-ia-ia-fraude-1`
+
+**Teste de falha (um nó do RabbitMQ):**
+1. Ver no painel a que nó a IA está ligada (ex.: "RabbitMQ: ligado (rabbitmq2)").
+2. Na pasta do NextBid: `docker compose kill rabbitmq2`
+3. O painel passa a mostrar outro nó e os lances continuam a ser analisados.
+4. `docker compose start rabbitmq2`
 
 **Teste de falha (IA toda desligada):**
 1. `docker compose stop`

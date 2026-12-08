@@ -8,7 +8,8 @@ DB_NAME = os.getenv("DB_NAME", "nextbid")
 DB_USER = os.getenv("DB_USER", "nextbid_ia")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 
-RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "rabbitmq")
+# nos do cluster RabbitMQ do NextBid (se um cair, a IA liga-se a outro)
+RABBITMQ_HOSTS = [h.strip() for h in os.getenv("RABBITMQ_HOSTS", os.getenv("RABBITMQ_HOST", "rabbitmq1,rabbitmq2,rabbitmq3")).split(",") if h.strip()]
 RABBITMQ_USER = os.getenv("RABBITMQ_USER", "nextbid")
 RABBITMQ_PASSWORD = os.getenv("RABBITMQ_PASSWORD", "")
 

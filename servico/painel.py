@@ -145,7 +145,7 @@ async function carregar(){
   if(parado)return;
   try{
     const s=await (await fetch('api/saude')).json();
-    for(const k of ['rmq','pg']){const v=k=='rmq'?s.rabbitmq:s.bd;const e=document.getElementById(k);e.textContent=v;e.className=v=='ligado'?'ok':'mal';}
+    for(const k of ['rmq','pg']){const v=k=='rmq'?s.rabbitmq:s.bd;const e=document.getElementById(k);e.textContent=v+(k=='rmq'&&v=='ligado'&&s.no_rabbitmq?' ('+s.no_rabbitmq+')':'');e.className=v=='ligado'?'ok':'mal';}
     document.getElementById('inst').textContent=s.instancia||'?';
   }catch(e){}
   try{

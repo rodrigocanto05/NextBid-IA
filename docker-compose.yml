@@ -16,7 +16,8 @@ services:
       # utilizador da IA (migracao 003 do NextBid)
       DB_USER: nextbid_ia
       DB_PASSWORD: ${IA_DB_PASSWORD:?define IA_DB_PASSWORD no .env}
-      RABBITMQ_HOST: rabbitmq
+      # os 3 nos do cluster RabbitMQ do NextBid
+      RABBITMQ_HOSTS: rabbitmq1,rabbitmq2,rabbitmq3
       RABBITMQ_USER: nextbid
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
       # o mesmo do NextBid, para aceitar o login dos admins
