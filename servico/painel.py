@@ -145,9 +145,13 @@ async function carregar(){
   if(parado)return;
   try{
     const s=await (await fetch('api/saude')).json();
+    if(!s.rabbitmq)throw new Error('a IA não respondeu');   // o Nginx dá 503 quando a IA está em baixo
     for(const k of ['rmq','pg']){const v=k=='rmq'?s.rabbitmq:s.bd;const e=document.getElementById(k);e.textContent=v+(k=='rmq'&&v=='ligado'&&s.no_rabbitmq?' ('+s.no_rabbitmq+')':'');e.className=v=='ligado'?'ok':'mal';}
     document.getElementById('inst').textContent=s.instancia||'?';
-  }catch(e){}
+  }catch(e){
+    for(const k of ['rmq','pg']){const el=document.getElementById(k);el.textContent='sem resposta';el.className='mal';}
+    document.getElementById('inst').textContent='nenhuma (IA em baixo)';
+  }
   try{
     const r=await api('api/resumo');
     document.getElementById('cards').innerHTML=card(r.lances_analisados,'lances analisados')+card(r.alertas,'alertas')+
