@@ -54,6 +54,9 @@ Browser (admin) ──HTTPS──► Nginx do NextBid: /ia/ ──► painel do 
 
 ## Como correr
 
+O mais simples: na pasta do NextBid, `bash arrancar.sh`. Se esta pasta se chamar `NextBid-IA` e estiver
+ao lado da do NextBid, o script cria o `.env` da IA com os mesmos valores e arranca-a. À mão:
+
 1. Arrancar o NextBid como sempre, na pasta do NextBid (versão com a migração `003_ia_fraude`):
    ```
    docker compose up -d
